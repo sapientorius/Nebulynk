@@ -45,6 +45,14 @@ module import. Mutable authentication state belongs to each client. Only the
 platform cache is shared, keyed by normalized base URL. `api.js` remains the active
 client facade, including SMTP delegation and desktop workspace switching.
 
+When a browser navigation to the app fails, the service worker can serve a
+standalone offline page at the requested URL. The worker pre-caches the offline
+page and its assets during an online start. The page checks for connectivity
+every three seconds while visible and reloads the original URL when it recovers.
+Browser startup uses the same page while the platform or session check is
+temporarily unavailable. The browser keeps its session across temporary
+connection errors and restores it using the server-issued refresh cookie.
+
 `MeetingView` owns route identity, loading/errors, navigation, the mobile observer
 and context cleanup. It composes `MeetingManagementActions`, `MeetingLiveSurface`,
 `MeetingHistorySurface` and `MeetingInviteDialog`. The history surface lays out

@@ -438,6 +438,96 @@ describe('auth api helpers', () => {
     })
   })
 
+  it('can preserve stored CSRF for a retry after an unexpected restore error', async () => {
+    const { restoreBrowserSession } = await import('../../src/lib/api.js')
+    const options = { silent: true, preserveSessionOnUnexpectedError: true }
+    localStorage.setItem('nebulynk_csrf_token:client', 'csrf-token')
+    postMock.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce({
+      data: { accessToken: 'restored-token', user: { id: 'member' } }
+    })
+
+    await expect(restoreBrowserSession(options)).rejects.toThrow('Network error')
+    await expect(restoreBrowserSession(options)).resolves.toMatchObject({ accessToken: 'restored-token' })
+    expect(postMock).toHaveBeenLastCalledWith('/auth/session/refresh', {}, expect.objectContaining({
+      headers: expect.objectContaining({ 'X-CSRF-Token': 'csrf-token' })
+    }))
+  })
+
+  it.each([
+    { code: 'ERR_NETWORK' },
+    { code: 'ECONNABORTED' },
+    { response: { status: 503 } }
+  ])('restores a browser session after a temporary refresh failure (%j)', async (failure) => {
+    const { restoreBrowserSession } = await import('../../src/lib/api.js')
+    localStorage.setItem('nebulynk_csrf_token:client', 'csrf-token')
+    postMock.mockRejectedValueOnce(failure).mockResolvedValueOnce({
+      data: { accessToken: 'restored-token', user: { id: 'member' } }
+    })
+
+    await expect(restoreBrowserSession({ silent: true })).rejects.toBe(failure)
+    expect(localStorage.getItem('nebulynk_csrf_token:client')).toBe('csrf-token')
+    await expect(restoreBrowserSession()).resolves.toMatchObject({ accessToken: 'restored-token' })
+  })
+
+  it.each([401, 403])('clears a browser session when the refresh is rejected with HTTP %s', async (status) => {
+    const { getStoredAccessToken, restoreBrowserSession, storeAuthenticationResult } = await import('../../src/lib/api.js')
+    storeAuthenticationResult({ accessToken: 'old-token', csrfToken: 'csrf-token', user: { id: 'member' } })
+    const failure = { response: { status } }
+    postMock.mockRejectedValueOnce(failure)
+
+    await expect(restoreBrowserSession({ forceRefresh: true, silent: true })).rejects.toBe(failure)
+    expect(getStoredAccessToken()).toBeNull()
+    expect(localStorage.getItem('nebulynk_csrf_token:client')).toBeNull()
+  })
+
+  it('keeps auth and the current page if refresh after an API 401 fails temporarily', async () => {
+    const { getStoredAccessToken, storeAuthenticationResult } = await import('../../src/lib/api.js')
+    storeAuthenticationResult({ accessToken: 'old-token', csrfToken: 'csrf-token', user: { id: 'member' } })
+    const location = { href: '/channels', pathname: '/channels' }
+    vi.stubGlobal('window', { location })
+    try {
+      const failure = { response: { status: 503 } }
+      postMock.mockRejectedValueOnce(failure)
+      await expect(responseInterceptorState.rejected({
+        config: { url: '/channels' },
+        response: { status: 401 }
+      })).rejects.toBe(failure)
+
+      expect(getStoredAccessToken()).toBe('old-token')
+      expect(localStorage.getItem('nebulynk_csrf_token:client')).toBe('csrf-token')
+      expect(location.href).toBe('/channels')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('retries a failed proactive browser refresh without redirecting', async () => {
+    vi.useFakeTimers()
+    const location = { href: '/channels', pathname: '/channels' }
+    vi.stubGlobal('window', { location })
+    const { getActiveApiClient, getStoredAccessToken, storeAuthenticationResult } = await import('../../src/lib/api.js')
+    try {
+      const user = { id: 'member' }
+      const accessToken = createTestJwt({ exp: Math.floor(Date.now() / 1000) + 60 })
+      storeAuthenticationResult({ accessToken, csrfToken: 'csrf-token', user })
+      postMock.mockRejectedValueOnce({ code: 'ERR_NETWORK' }).mockResolvedValueOnce({
+        data: { accessToken: 'restored-token', csrfToken: 'rotated-csrf-token', user }
+      })
+
+      await vi.advanceTimersByTimeAsync(1)
+      expect(postMock).toHaveBeenCalledTimes(1)
+      expect(getStoredAccessToken()).toBe(accessToken)
+      await vi.advanceTimersByTimeAsync(15_000)
+      expect(postMock).toHaveBeenCalledTimes(2)
+      expect(getStoredAccessToken()).toBe('restored-token')
+      expect(location.href).toBe('/channels')
+    } finally {
+      getActiveApiClient().destroy()
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
+  })
+
   it('prefers the readable csrf cookie over stale persisted csrf storage', async () => {
     const {
       getStoredAccessToken,

@@ -1,4 +1,5 @@
 import { normalizeMeetingVideoPreferences } from '../meeting-video-preferences.js'
+import { isTemporaryConnectionError } from '../connection-errors.js'
 import { readViteEnv, resolveApiBaseUrlShape } from './base-url.js'
 
 const configuredCsrfCookieName = readViteEnv('VITE_AUTH_CSRF_COOKIE_NAME')
@@ -8,6 +9,8 @@ const DEFAULT_CSRF_COOKIE_NAME = configuredCsrfCookieName || 'nebulynk_csrf_toke
 const DEFAULT_CSRF_STORAGE_KEY = `${DEFAULT_CSRF_COOKIE_NAME}:client`
 
 const DEFAULT_PROACTIVE_REFRESH_LEEWAY_MS = 60_000
+const BROWSER_REFRESH_TIMEOUT_MS = 15_000
+const BROWSER_REFRESH_RETRY_DELAY_MS = 15_000
 
 function createDefaultAuthSessionDebugId() {
   try {
@@ -141,6 +144,7 @@ function getAuthErrorDetails(error) {
 export function createApiSession({ http, getBaseUrl }, options = {}) {
   const csrfStorageKey = options.csrfStorageKey || DEFAULT_CSRF_STORAGE_KEY
   const defaultSessionTransport = normalizeSessionTransport(options.defaultSessionTransport)
+  const recoverBrowserSession = options.preserveBrowserSessionOnConnectionError === true
   const proactiveRefreshLeewayMs = Number.isFinite(Number(options.proactiveRefreshLeewayMs))
     ? Math.max(0, Math.trunc(Number(options.proactiveRefreshLeewayMs)))
     : DEFAULT_PROACTIVE_REFRESH_LEEWAY_MS
@@ -174,6 +178,7 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
   }
   let refreshRequest = null
   let proactiveRefreshTimerId = null
+  let browserLogoutInProgress = false
   let destroyed = false
 
   function notifyAuthListeners() {
@@ -219,17 +224,17 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
     return hasBodyRefreshCapability() || hasCookieRefreshCapability()
   }
 
-  function scheduleProactiveSessionRefresh() {
+  function scheduleProactiveSessionRefresh(retryDelay = null) {
     clearProactiveSessionRefresh()
 
-    if (destroyed || typeof scheduleTimeout !== 'function') return
+    if (destroyed || browserLogoutInProgress || typeof scheduleTimeout !== 'function') return
     if (!authState.accessToken || !hasRefreshCapability()) return
 
     const expiryAtMs = resolveAccessTokenExpiryMs(authState.accessToken)
     if (!Number.isFinite(expiryAtMs)) return
 
     const refreshAtMs = expiryAtMs - proactiveRefreshLeewayMs
-    const delayMs = Math.max(0, refreshAtMs - getNow())
+    const delayMs = retryDelay ?? Math.max(0, refreshAtMs - getNow())
 
     proactiveRefreshTimerId = scheduleTimeout(async () => {
       proactiveRefreshTimerId = null
@@ -239,8 +244,12 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
       }
 
       try {
-        await restoreBrowserSession({ forceRefresh: true })
-      } catch {
+        await restoreBrowserSession({ forceRefresh: true, silent: retryDelay !== null })
+      } catch (error) {
+        if (recoverBrowserSession && isTemporaryConnectionError(error)) {
+          scheduleProactiveSessionRefresh(BROWSER_REFRESH_RETRY_DELAY_MS)
+          return
+        }
         if (options.redirectOnAuthFailure !== false) {
           redirectToLoginIfNeeded()
         }
@@ -466,12 +475,16 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
 
     const { data } = await http.post('/auth/session/refresh', {}, {
       __skipAuthRefresh: true,
+      ...(recoverBrowserSession ? { timeout: BROWSER_REFRESH_TIMEOUT_MS } : {}),
       headers: {
         'X-CSRF-Token': csrfToken,
         'X-Auth-Session-Debug-Id': diagnosticContext?.authSessionDebugId || createAuthSessionDebugId()
       }
     })
 
+    if (recoverBrowserSession && !data?.accessToken) {
+      throw Object.assign(new Error('Invalid browser session refresh response'), { code: 'ERR_BAD_RESPONSE' })
+    }
     setAuthenticationState({
       accessToken: authState.accessToken,
       user: authState.user,
@@ -571,7 +584,9 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
   async function restoreBrowserSession(options = {}) {
     const forceRefresh = options?.forceRefresh === true
     const silent = options?.silent === true
+    const preserveSessionOnUnexpectedError = options?.preserveSessionOnUnexpectedError === true
 
+    if (browserLogoutInProgress) return null
     if (!forceRefresh && authState.accessToken && authState.user) {
       return buildAuthReturnPayload()
     }
@@ -615,7 +630,10 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
           if (!silent && !restoreWarningLogged) {
             logSessionRestoreWarning('refresh_failed', error, diagnosticContext)
           }
-          clearStoredAuth()
+          const canRetry = recoverBrowserSession && isTemporaryConnectionError(error)
+          if (!canRetry && (!preserveSessionOnUnexpectedError || error?.response?.status === 401)) {
+            clearStoredAuth()
+          }
           throw error
         })
         .finally(() => {
@@ -627,13 +645,17 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
   }
 
   async function logout() {
-    const csrfToken = getStoredCsrfToken()
-    const refreshToken = typeof authState.refreshToken === 'string' && authState.refreshToken.trim()
-      ? authState.refreshToken.trim()
-      : ''
-    const sessionTransport = getRefreshTransport()
-
+    if (browserLogoutInProgress) return
     try {
+      if (recoverBrowserSession) {
+        browserLogoutInProgress = true
+        clearProactiveSessionRefresh()
+        // Revoke the current cookie even if a refresh was already rotating it.
+        await refreshRequest?.catch(() => {})
+      }
+      const csrfToken = getStoredCsrfToken()
+      const refreshToken = authState.refreshToken?.trim() || ''
+      const sessionTransport = getRefreshTransport()
       const headers = {}
       if (csrfToken) {
         headers['X-CSRF-Token'] = csrfToken
@@ -653,6 +675,7 @@ export function createApiSession({ http, getBaseUrl }, options = {}) {
       // Local cleanup still wins if the session endpoint is unavailable.
     } finally {
       clearStoredAuth()
+      browserLogoutInProgress = false
     }
   }
 

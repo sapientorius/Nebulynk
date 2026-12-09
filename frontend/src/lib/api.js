@@ -1,7 +1,9 @@
 import { createApiClient } from './api-client.js'
+import { isDesktopRuntime } from './runtime.js'
 
 let activeApiClient = createApiClient({
-  persistCsrfToStorage: true
+  persistCsrfToStorage: true,
+  preserveBrowserSessionOnConnectionError: !isDesktopRuntime()
 })
 
 export const apiBaseUrl = activeApiClient.getBaseUrl()

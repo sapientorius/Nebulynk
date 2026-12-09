@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "version": "0.8.5",
+  "revision": 1,
+  "channel": "stable",
+  "published_at": "2026-12-09T00:00:00.000Z",
+  "title": {
+    "en": "Nebulynk 0.8.5"
+  },
+  "summary": {
+    "en": "Improves recovery from connection outages in the installed app, makes meeting invite links easier to open, and updates security-sensitive dependencies."
+  },
+  "changes": [
+    {
+      "category": "fix",
+      "title": {
+        "en": "Automatic recovery in the installed app"
+      },
+      "description": {
+        "en": "When you open or reload Nebulynk during a connection outage, its offline page checks for connectivity every three seconds. Once the service is reachable, it returns you to the original view and restores a valid session automatically."
+      }
+    },
+    {
+      "category": "fix",
+      "title": {
+        "en": "Meeting invite links respect your current session"
+      },
+      "description": {
+        "en": "Signed-in members who have access go directly to the meeting, even when they open an invite in a new tab. Eligible guests can still use the guest join form. Invite errors now explain whether to retry or request an invitation."
+      }
+    },
+    {
+      "category": "security",
+      "title": {
+        "en": "Security updates for dependencies"
+      },
+      "description": {
+        "en": "Updates Engine.IO, the Socket.IO adapter and ws for realtime connections, the DOMPurify sanitizer, and the cross-spawn development dependency."
+      }
+    }
+  ],
+  "security": [
+    {
+      "severity": "high",
+      "affected_versions": ">=0.2.0 <0.8.5",
+      "summary": {
+        "en": "Updates Engine.IO to address a denial-of-service vulnerability in WebSocket upgrade handling."
+      },
+      "cve": "CVE-2026-137200",
+      "advisory_url": "https://github.com/advisories/GHSA-v775-f652-7rv6"
+    },
+    {
+      "severity": "high",
+      "affected_versions": ">=0.2.0 <0.8.5",
+      "summary": {
+        "en": "Updates Engine.IO to address a memory-exhaustion vulnerability in HTTP polling."
+      },
+      "cve": "CVE-2026-144306",
+      "advisory_url": "https://github.com/advisories/GHSA-c8pq-854x-25q2"
+    },
+    {
+      "severity": "high",
+      "affected_versions": ">=0.2.0 <0.8.5",
+      "summary": {
+        "en": "Updates ws to address a memory-exhaustion vulnerability in WebSocket connections."
+      },
+      "cve": "CVE-2026-140009",
+      "advisory_url": "https://github.com/advisories/GHSA-37g9-w4hg-h9qr"
+    }
+  ],
+  "upgrade": {
+    "backup_required": true,
+    "downtime_expected": true,
+    "breaking": false,
+    "manual_steps": {
+      "en": [
+        "Before updating, create and verify external backups of PostgreSQL, both Garage volumes, and deployment configuration and secrets. Keep the existing Compose project or platform resource and persistent-volume mappings. If you are updating from an older version, follow the intervening release instructions.",
+        "Set NEBULYNK_VERSION=0.8.5, pull the backend, frontend and transcription-worker images, and recreate all three services together. Stop the old backend completely before starting its replacement and allow at least 75 seconds for shutdown.",
+        "Wait for GET /health/ready and the worker health check to pass, then verify login, chat and meeting links. Open the installed app online after updating so that its service worker can install the offline page."
+      ]
+    },
+    "docs_url": "https://github.com/sapientorius/Nebulynk/blob/v0.8.5/docs/SELF_HOSTING.md"
+  }
+}
