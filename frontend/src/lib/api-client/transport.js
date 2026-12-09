@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { isTemporaryConnectionError } from '../connection-errors.js'
 import { resolveApiBaseUrlFromOptions } from './base-url.js'
 import { redirectToLoginIfNeeded } from './session.js'
 
@@ -118,7 +119,10 @@ export function createHttpTransport(options = {}) {
           config.headers = config.headers || {}
           config.headers.Authorization = `Bearer ${refreshed.accessToken}`
           return http(config)
-        } catch {
+        } catch (refreshError) {
+          if (options.preserveBrowserSessionOnConnectionError && isTemporaryConnectionError(refreshError)) {
+            return Promise.reject(refreshError)
+          }
           clearStoredAuth()
           if (options.redirectOnAuthFailure !== false) {
             redirectToLoginIfNeeded()

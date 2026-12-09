@@ -32,7 +32,7 @@ function clearCachedPlatformStatus(baseUrl) {
 }
 
 export function createPlatformEndpoints({ http, getBaseUrl }) {
-  async function getPlatformStatus({ refresh = false } = {}) {
+  async function getPlatformStatus({ refresh = false, timeout } = {}) {
     const baseUrl = getBaseUrl()
     const cacheEntry = getPlatformStatusCacheEntry(baseUrl)
 
@@ -44,8 +44,16 @@ export function createPlatformEndpoints({ http, getBaseUrl }) {
       return cacheEntry.promise
     }
 
-    cacheEntry.promise = http.get('/platform')
-      .then(({ data }) => setCachedPlatformStatus(baseUrl, data))
+    const request = timeout
+      ? http.get('/platform', { timeout, __skipAuthRefresh: true })
+      : http.get('/platform')
+    cacheEntry.promise = request
+      .then(({ data }) => {
+        if (timeout && (!data || typeof data !== 'object' || Array.isArray(data))) {
+          throw Object.assign(new Error('Invalid platform status response'), { code: 'ERR_BAD_RESPONSE' })
+        }
+        return setCachedPlatformStatus(baseUrl, data)
+      })
       .catch((error) => {
         cacheEntry.promise = null
         throw error

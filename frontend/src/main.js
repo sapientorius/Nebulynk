@@ -60,6 +60,7 @@ import {
   setupI18n
 } from './lib/i18n.js'
 import { initializePwaSupport } from './lib/pwa.js'
+import { waitForStartupConnection } from './lib/startup-connectivity.js'
 import { initializeBrowserPttHelperBridge } from './lib/browser-ptt-helper-bridge.js'
 import { initializeDesktopRuntime } from './lib/desktop-runtime.js'
 import { startDesktopBackgroundRelay } from './lib/desktop-background-relay.js'
@@ -161,7 +162,9 @@ async function bootstrapLocale() {
   }
 
   try {
-    const platform = await getPlatformStatus()
+    const platform = anyDesktopRuntime
+      ? await getPlatformStatus()
+      : await waitForStartupConnection(() => getPlatformStatus({ timeout: 3000 }))
     setPlatformDefaultLocale(platform?.default_locale || DEFAULT_LOCALE)
   } catch {
     // Keep English fallback when backend is unavailable.
@@ -170,10 +173,10 @@ async function bootstrapLocale() {
   applyLocaleForUser(getCurrentUser())
 }
 
-await bootstrapLocale()
 if (!anyDesktopRuntime) {
   initializePwaSupport()
 }
+await bootstrapLocale()
 
 app.use(naive)
 app.use(pinia)

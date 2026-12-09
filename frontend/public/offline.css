@@ -1,0 +1,33 @@
+.nebulynk-offline {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: safe center;
+  justify-items: center;
+  box-sizing: border-box;
+  overflow: auto;
+  padding: 2rem;
+  background: #18181c;
+  color: #f3f3f5;
+  font: 1rem/1.5 system-ui, sans-serif;
+  text-align: center;
+}
+
+.nebulynk-offline img {
+  width: 5rem;
+  height: 5rem;
+  border-radius: 1.125rem;
+}
+
+.nebulynk-offline h1 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: clamp(1.375rem, 5vw, 2rem);
+  line-height: 1.25;
+}
+
+.nebulynk-offline p {
+  max-width: 32rem;
+  margin: 0;
+  color: #bfbfc8;
+}

@@ -1,7 +1,9 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
 import { isAuthenticated, getCurrentUser, getPlatformStatus, restoreBrowserSession } from '../lib/api.js'
+import { isTemporaryConnectionError } from '../lib/connection-errors.js'
 import { getActiveDesktopProfile } from '../lib/desktop-runtime.js'
-import { isDesktopManagerWindow, isLocalDesktopAppOrigin } from '../lib/runtime.js'
+import { isDesktopManagerWindow, isDesktopRuntime, isLocalDesktopAppOrigin } from '../lib/runtime.js'
+import { waitForStartupConnection } from '../lib/startup-connectivity.js'
 
 const routes = [
   {
@@ -111,7 +113,7 @@ const router = createRouter({
   routes
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
   if (isDesktopManagerWindow()) {
     if (to.name !== 'DesktopServerManager') {
       return { name: 'DesktopServerManager' }
@@ -148,25 +150,17 @@ router.beforeEach(async (to) => {
 
   // Auth check
   if (to.meta.requiresAuth && !isAuthenticated()) {
+    const browser = !isDesktopRuntime()
     try {
-      const restored = await restoreBrowserSession()
-      if (!restored?.accessToken) {
-        if (to.name === 'ShareTarget') {
-          return {
-            name: 'Login',
-            query: { returnTo: to.fullPath }
-          }
-        }
-        return { name: 'Login' }
+      const restored = browser && from === START_LOCATION
+        ? await waitForStartupConnection(() => restoreBrowserSession())
+        : await restoreBrowserSession()
+      if (!restored?.accessToken) return loginForRoute(to)
+    } catch (error) {
+      if (browser && isTemporaryConnectionError(error)) {
+        return false
       }
-    } catch {
-      if (to.name === 'ShareTarget') {
-        return {
-          name: 'Login',
-          query: { returnTo: to.fullPath }
-        }
-      }
-      return { name: 'Login' }
+      return loginForRoute(to)
     }
   }
 
@@ -178,5 +172,11 @@ router.beforeEach(async (to) => {
     }
   }
 })
+
+function loginForRoute(to) {
+  return to.name === 'ShareTarget'
+    ? { name: 'Login', query: { returnTo: to.fullPath } }
+    : { name: 'Login' }
+}
 
 export default router

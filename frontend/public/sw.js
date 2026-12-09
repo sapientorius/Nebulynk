@@ -1,6 +1,32 @@
 self.importScripts('/share-target-storage.js')
 
 const SHARE_TARGET_PATH = '/share-target'
+const OFFLINE_CACHE_PREFIX = 'nebulynk-offline-'
+const OFFLINE_CACHE = `${OFFLINE_CACHE_PREFIX}v1`
+const OFFLINE_PAGE = '/offline.html'
+const OFFLINE_ASSETS = [OFFLINE_PAGE, '/offline.js', '/offline.css', '/pwa-icon-192.png']
+const APP_PATH = /^\/(?:channels|meetings|share|login|register|setup|forgot-password|reset-password|invite|meeting-invite|settings|admin)(?:\/|$)/i
+const UNAVAILABLE_STATUSES = new Set([502, 503, 504])
+
+async function getOfflineAsset(path) {
+  return caches.match(path, { cacheName: OFFLINE_CACHE })
+}
+
+async function getAppNavigation(request) {
+  let response
+  try {
+    response = await fetch(request)
+  } catch (error) {
+    const offline = await getOfflineAsset(OFFLINE_PAGE)
+    if (offline) return offline
+    throw error
+  }
+
+  if (UNAVAILABLE_STATUSES.has(response.status)) {
+    return await getOfflineAsset(OFFLINE_PAGE) || response
+  }
+  return response
+}
 
 function normalizeUnreadCount(value) {
   const count = Number(value)
@@ -28,21 +54,39 @@ async function syncAppBadge(unreadCount) {
   return false
 }
 
-self.addEventListener('install', () => {
-  self.skipWaiting()
+self.addEventListener('install', (event) => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(OFFLINE_CACHE)
+    const assets = OFFLINE_ASSETS.map((path) => new Request(new URL(path, self.location.origin), { cache: 'reload' }))
+    await cache.addAll(assets)
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil((async () => {
+    const cacheNames = await caches.keys()
+    await Promise.all(cacheNames
+      .filter((name) => name.startsWith(OFFLINE_CACHE_PREFIX) && name !== OFFLINE_CACHE)
+      .map((name) => caches.delete(name)))
+    await self.clients.claim()
+  })())
 })
 
 self.addEventListener('fetch', (event) => {
   const requestUrl = new URL(event.request.url)
-  const isShareTargetRequest = event.request.method === 'POST'
-    && requestUrl.origin === self.location.origin
-    && requestUrl.pathname === SHARE_TARGET_PATH
+  if (requestUrl.origin !== self.location.origin) return
 
-  if (!isShareTargetRequest) return
+  if (event.request.method === 'GET') {
+    if (event.request.mode === 'navigate' && (requestUrl.pathname === '/' || APP_PATH.test(requestUrl.pathname))) {
+      event.respondWith(getAppNavigation(event.request))
+    } else if (OFFLINE_ASSETS.includes(requestUrl.pathname)) {
+      event.respondWith(getOfflineAsset(requestUrl.pathname).then((response) => response || fetch(event.request)))
+    }
+    return
+  }
+
+  if (event.request.method !== 'POST' || requestUrl.pathname !== SHARE_TARGET_PATH) return
 
   event.respondWith((async () => {
     try {
