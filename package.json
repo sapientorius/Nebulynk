@@ -1,6 +1,6 @@
 {
   "name": "nebulynk",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "private": true,
   "description": "Self-hosted communication platform for business teams",
   "workspaces": [
@@ -18,7 +18,7 @@
     "postcss": "8.5.25",
     "source-map-js": "1.2.2",
     "vue": "3.5.43",
-    "ws": "8.21.0"
+    "ws": "8.23.1"
   },
   "scripts": {
     "dev": "npm run dev --workspace=backend & npm run dev --workspace=frontend",
