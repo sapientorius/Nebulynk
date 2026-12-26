@@ -6,7 +6,7 @@ import { checkPermission } from '../../hooks/check-permission.js'
 import { clearExpiredStatus } from '../../hooks/clear-expired-status.js'
 import { clearAutoAwayState, disconnectUserConnections } from '../../presence.js'
 import { validate } from '../../schemas/validators.js'
-import { createSchema, patchSchema } from './users.schema.js'
+import { createSchema, patchSchema, validateExternalUsersQuery } from './users.schema.js'
 import { badRequest, forbidden } from '../../lib/errors.js'
 import { assertAvatarPatchAllowed } from '../../lib/avatar.js'
 import { normalizeMeetingVideoPreferences } from '../../lib/meeting-video-preferences.js'
@@ -304,6 +304,10 @@ export class UsersService extends KnexService {
     let requestedIds = normalizeRequestedIds(query)
     const rawSearchTerm = typeof query.q === 'string' ? query.q.trim() : ''
     const scopedChannelId = normalizeScopedChannelId(query)
+    delete query.q
+    delete query.ids
+    delete query['ids[]']
+    delete query.channel_id
     const currentUser = params.user || null
     const isExternal = !!params.provider
     const isGuestUser = currentUser?.account_type === 'guest'
@@ -325,7 +329,7 @@ export class UsersService extends KnexService {
         return super.find({
           ...params,
           query: {
-            ...(params.query || {}),
+            ...query,
             account_type: 'member',
             registration_status: 'active',
             ...(canManageUsers ? {} : { disabled_at: null }),
@@ -339,10 +343,6 @@ export class UsersService extends KnexService {
       return super.find(params)
     }
 
-    delete query.q
-    delete query.ids
-    delete query['ids[]']
-    delete query.channel_id
     delete query.$sort
     delete query.$skip
     delete query.$select
@@ -433,6 +433,8 @@ export const users = (app) => {
       create: []
     },
     before: {
+      find: [validateExternalUsersQuery],
+      get: [validateExternalUsersQuery],
       create: [
         async (context) => {
           // Public account creation must go through setup/invite services.
@@ -455,6 +457,7 @@ export const users = (app) => {
         }
       ],
       patch: [
+        validateExternalUsersQuery,
         validate(patchSchema),
         assertConfiguredPasswordPolicy,
         hashPassword('password'),
@@ -488,6 +491,7 @@ export const users = (app) => {
         }
       ],
       remove: [
+        validateExternalUsersQuery,
         checkPermission('manage_users'),
         assertAccountRemoveAllowed
       ]

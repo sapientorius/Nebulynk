@@ -1,8 +1,76 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { UsersService } from '../src/services/users/users.js'
+import { feathers } from '@feathersjs/feathers'
+import { UsersService, users } from '../src/services/users/users.js'
 import { validate } from '../src/schemas/validators.js'
 import { patchSchema } from '../src/services/users/users.schema.js'
+
+function registerUsersForQueryTests() {
+  const app = feathers()
+  app.set('postgresqlClient', () => assert.fail('Unexpected users query reaching the database'))
+  app.defaultAuthentication = () => ({
+    async authenticate(authentication, params) {
+      return { authentication, user: params.user }
+    }
+  })
+  users(app)
+  return app.service('users')
+}
+
+test('external users methods reject queries on private or unknown columns before database access', async () => {
+  const service = registerUsersForQueryTests()
+  const isInvalidQuery = (error) => error.code === 400 && error.error_code === 'api.users.invalid_query'
+
+  for (const [provider, accountType] of [['rest', 'member'], ['socketio', 'guest']]) {
+    const params = {
+      provider,
+      authentication: { strategy: 'jwt' },
+      user: { id: 'user-1', account_type: accountType }
+    }
+
+    await assert.rejects(service.find({ ...params, query: { password: 'test' } }), isInvalidQuery)
+    await assert.rejects(service.get('user-1', { ...params, query: { password: { $gte: 'test' } } }), isInvalidQuery)
+    await assert.rejects(service.patch('user-1', { status: 'away' }, {
+      ...params,
+      query: { avatar_storage_key: 'test' }
+    }), isInvalidQuery)
+    await assert.rejects(service.remove('user-1', { ...params, query: { auth_version: 1 } }), isInvalidQuery)
+
+    for (const query of [
+      { $and: [{ $or: [{ webauthn_user_id: 'test' }] }] },
+      { $sort: { password: 1 } },
+      { $select: ['users.password'] },
+      { $select: ['users.*'] },
+      { nonexistent_column: 'test' }
+    ]) {
+      await assert.rejects(service.get('user-1', { ...params, query }), isInvalidQuery)
+    }
+  }
+})
+
+test('users query validation preserves public filters and skips internal calls', async () => {
+  const service = registerUsersForQueryTests()
+  const queries = []
+  service._get = async (id, params) => {
+    queries.push(params.query)
+    return { id }
+  }
+  const publicQuery = {
+    $select: ['id', 'users.display_name'],
+    $and: [{ status: { $in: ['online', 'away'] } }]
+  }
+  const internalQuery = { auth_version: 1 }
+
+  await service.get('user-1', {
+    provider: 'rest',
+    authentication: { strategy: 'jwt' },
+    user: { id: 'user-1', account_type: 'member' },
+    query: publicQuery
+  })
+  await service.get('user-1', { query: internalQuery })
+
+  assert.deepEqual(queries, [publicQuery, internalQuery])
+})
 
 function createBuilder(rows = []) {
   const state = {
@@ -257,16 +325,19 @@ test('users.find scopes and sorts external admin directory reads to member accou
       is_admin: true
     },
     query: {
+      q: '',
+      ids: [],
+      channel_id: 'channel-1',
       $limit: 200
     }
   })
 
   assert.equal(superFindCalls.length, 1)
-  assert.equal(superFindCalls[0].query.account_type, 'member')
-  assert.equal(superFindCalls[0].query.registration_status, 'active')
-  assert.equal(superFindCalls[0].query.$limit, 50)
-  assert.deepEqual(superFindCalls[0].query.$sort, {
-    display_name: 1
+  assert.deepEqual(superFindCalls[0].query, {
+    account_type: 'member',
+    registration_status: 'active',
+    $limit: 50,
+    $sort: { display_name: 1 }
   })
   assert.deepEqual(result, {
     total: 1,
