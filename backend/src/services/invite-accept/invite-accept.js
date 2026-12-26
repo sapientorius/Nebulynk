@@ -2,6 +2,7 @@
 import { createSchema } from './invite-accept.schema.js'
 import { InviteAcceptRepository } from '../../domains/invite-accept/repository.js'
 import { InviteAcceptDomainService } from '../../domains/invite-accept/service.js'
+import { hasUserPlatformPermission } from '../../lib/user-permissions.js'
 import {
   createInviteAcceptCreateRateLimitHook,
   createInviteAcceptFindRateLimitHook
@@ -12,6 +13,7 @@ class InviteAcceptService {
     this.app = app
     this.domainService = new InviteAcceptDomainService({
       repository: new InviteAcceptRepository(app.get('postgresqlClient')),
+      canManageUsers: userId => hasUserPlatformPermission(app, userId, 'manage_users'),
       usersService: app.service('users')
     })
   }

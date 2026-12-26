@@ -51,7 +51,7 @@
             <td>
               <n-space :size="4">
                 <n-button
-                  v-if="invite.status === 'pending'"
+                  v-if="invite.status === 'pending' && invite.token"
                   size="tiny"
                   quaternary
                   @click="copyInviteLink(invite.token)"
@@ -134,6 +134,9 @@ import { translateApiError } from '../../lib/api-error.js'
 
 export default {
   name: 'InviteManager',
+  props: {
+    canManageUsers: Boolean
+  },
   data() {
     return {
       creating: false,
@@ -164,10 +167,9 @@ export default {
       return 'info'
     },
     roleOptions() {
-      return this.adminStore.platformRoles.map((role) => ({
-        label: role.name,
-        value: role.name
-      }))
+      return this.adminStore.platformRoles
+        .filter(role => this.canManageUsers || role.name === 'platform:member')
+        .map(role => ({ label: role.name, value: role.name }))
     },
     expiryOptions() {
       return [

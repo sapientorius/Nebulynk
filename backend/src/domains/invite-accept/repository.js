@@ -47,7 +47,7 @@ export class InviteAcceptRepository {
   }
 
   async findRoleByName(roleName) {
-    return this.db('roles').where('name', roleName).first()
+    return this.db('roles').where({ name: roleName, scope: 'platform' }).first()
   }
 
   async addUserRole(userId, roleId) {

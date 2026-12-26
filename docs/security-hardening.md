@@ -23,6 +23,9 @@ Nebulynk instance.
 
 ## Accounts and Data
 
+- Users with `create_invites` can invite platform members. Other platform roles require `manage_users` to issue the invitation or view its link. The inviter must still have that permission at acceptance.
+- Only the primary admin can edit their own login email and password through the user profile API.
+
 - Use secure session cookies, CSRF protections, and rate limiting for public
   authentication and recovery flows.
 - Enable only the guest, invite, and public-access features your deployment

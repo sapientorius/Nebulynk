@@ -4,6 +4,7 @@ import { BadRequest, NotFound } from '@feathersjs/errors'
 import { InviteAcceptDomainService } from '../src/domains/invite-accept/service.js'
 
 function createDomainService({
+  canManageUsers,
   repositoryOverrides = {},
   usersServiceOverrides = {},
   now = () => new Date('2026-03-07T10:00:00.000Z')
@@ -85,9 +86,30 @@ function createDomainService({
     ...usersServiceOverrides
   }
 
-  const service = new InviteAcceptDomainService({ repository, usersService, now })
+  const service = new InviteAcceptDomainService({ repository, usersService, canManageUsers, now })
   return { service, calls }
 }
+
+test('privileged invites require the original inviter to still have manage_users', async () => {
+  for (const allowed of [false, true]) {
+    const { service, calls } = createDomainService({
+      canManageUsers: async id => id === 'inviter' && allowed,
+      repositoryOverrides: {
+        async findPendingInvite() {
+          return { id: 'invite', invited_by: 'inviter', email: 'new@example.com', role_to_assign: 'platform:admin' }
+        }
+      }
+    })
+    const acceptance = service.acceptInvite({ token: 'token', displayName: 'New', password: 'strong-password' })
+    if (allowed) {
+      await acceptance
+      assert.equal(calls.addUserRole[0].roleId, 'role-platform:admin')
+    } else {
+      await assert.rejects(acceptance, BadRequest)
+      assert.equal(calls.createdUsers.length, 0)
+    }
+  }
+})
 
 test('invite-accept policy: find requires token', async () => {
   const { service } = createDomainService()

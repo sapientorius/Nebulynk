@@ -473,6 +473,14 @@ export const users = (app) => {
 
           if (context.params.provider && context.id !== context.params.user?.id) {
             await checkPermission('manage_users')(context)
+            if ((hasOwn(context.data, 'password') || hasOwn(context.data, 'email')) &&
+                (await getTargetUser(context))?.is_primary_admin) {
+              throw forbidden(
+                'api.primary_admin.current_primary_admin_required',
+                {},
+                'Only the primary admin can change their login credentials'
+              )
+            }
           }
 
           context.data.updated_at = new Date().toISOString()
