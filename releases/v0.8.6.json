@@ -8,7 +8,7 @@
     "en": "Nebulynk 0.8.6"
   },
   "summary": {
-    "en": "This security release hardens invitations, primary administrator account protection, channel access, sign-in, and user directory queries. Thank you to Adam Palmer of CWA Security (adam-palmer1 on GitHub) for privately reporting these vulnerabilities."
+    "en": "This security release hardens invitations, primary administrator account protection, channel access, sign-in, and user directory queries. Thank you to Adam Palmer of CWA Security (adam-palmer1 on GitHub) for privately reporting the Nebulynk vulnerabilities."
   },
   "changes": [
     {
@@ -45,6 +45,15 @@
       },
       "description": {
         "en": "The users API restricts external filters, sorting, and field selection to approved columns."
+      }
+    },
+    {
+      "category": "security",
+      "title": {
+        "en": "Security updates for frontend dependencies"
+      },
+      "description": {
+        "en": "Updates Axios in the application and Vite, jsdom, and parse5 in the development and test toolchain."
       }
     }
   ],
@@ -83,6 +92,42 @@
       "summary": {
         "en": "Prevents disclosure of password hashes and other internal account fields through external users queries."
       }
+    },
+    {
+      "severity": "high",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Updates Axios to address an uncaught exception during request cancellation."
+      },
+      "cve": "CVE-2026-139876",
+      "advisory_url": "https://github.com/advisories/GHSA-6746-99mh-37fc"
+    },
+    {
+      "severity": "medium",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Updates Axios to address a bypass of configured request URL restrictions."
+      },
+      "cve": "CVE-2026-144616",
+      "advisory_url": "https://github.com/advisories/GHSA-26pv-57r2-4g6r"
+    },
+    {
+      "severity": "critical",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Updates Vite to address a remote code execution vulnerability in network-exposed development servers."
+      },
+      "cve": "CVE-2026-140097",
+      "advisory_url": "https://github.com/advisories/GHSA-p4f5-76q4-ffq7"
+    },
+    {
+      "severity": "high",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Updates the test HTML parser to address a denial-of-service vulnerability."
+      },
+      "cve": "CVE-2026-133245",
+      "advisory_url": "https://github.com/advisories/GHSA-wp8c-jm64-5g84"
     }
   ],
   "upgrade": {
