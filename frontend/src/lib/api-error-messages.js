@@ -90,6 +90,7 @@ export const apiErrorMessages = {
         user_with_email_exists: 'A user with this email already exists'
       },
       invites: {
+        invalid_role: 'Select a valid platform role for this invitation',
         only_revoke_status_change_allowed: 'Invitations can only be revoked',
         pending_invite_for_email_already_exists: 'A pending invitation for this email already exists',
         user_with_email_already_exists: 'A user with this email already exists'
@@ -435,6 +436,7 @@ export const apiErrorMessages = {
         account_state_requires_user_id: 'Account state can only be changed for an individual user',
         cannot_manage_own_account: 'You cannot deactivate or delete your own account',
         direct_creation_not_allowed: 'Direct user creation is not allowed',
+        invalid_query: 'Invalid users query',
         not_found: 'User not found',
         video_background_image_required: 'Choose a background image',
         video_background_not_accessible: 'This background image is not accessible'
@@ -551,6 +553,7 @@ export const apiErrorMessages = {
         user_with_email_exists: 'Ein Nutzer mit dieser E-Mail existiert bereits'
       },
       invites: {
+        invalid_role: 'Wähle eine gültige Plattformrolle für diese Einladung',
         only_revoke_status_change_allowed: 'Einladungen koennen nur widerrufen werden',
         pending_invite_for_email_already_exists: 'Es gibt bereits eine ausstehende Einladung fuer diese E-Mail',
         user_with_email_already_exists: 'Ein Nutzer mit dieser E-Mail existiert bereits'
@@ -896,6 +899,7 @@ export const apiErrorMessages = {
         account_state_requires_user_id: 'Der Kontostatus kann nur fuer einen einzelnen Nutzer geaendert werden',
         cannot_manage_own_account: 'Du kannst dein eigenes Konto nicht deaktivieren oder loeschen',
         direct_creation_not_allowed: 'Direkte Benutzererstellung ist nicht erlaubt',
+        invalid_query: 'Ungültige Benutzerabfrage',
         not_found: 'Nutzer nicht gefunden',
         video_background_image_required: 'Waehle ein Hintergrundbild aus',
         video_background_not_accessible: 'Dieses Hintergrundbild ist nicht verfuegbar'

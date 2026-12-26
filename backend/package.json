@@ -1,6 +1,6 @@
 {
   "name": "nebulynk-backend",
-  "version": "0.8.5",
+  "version": "0.8.6",
   "private": true,
   "type": "module",
   "description": "Nebulynk Backend API",
