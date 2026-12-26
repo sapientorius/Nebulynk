@@ -1,6 +1,6 @@
 import { assertCanReadChannel } from '../domains/meetings/content-access.js'
 
-export const isChannelReadable = () => async (context) => {
+export const isChannelReadable = ({ requireMembership = false } = {}) => async (context) => {
   const user = context.params.user
   if (!user) return context
 
@@ -12,7 +12,7 @@ export const isChannelReadable = () => async (context) => {
 
   const access = await assertCanReadChannel(
     context.app.get('postgresqlClient'),
-    { channelId, user }
+    { channelId, user, requireMembership }
   )
   context.params.membership = access.membership || null
   context.params.meetingContentAccess = access.meetingAccess || null

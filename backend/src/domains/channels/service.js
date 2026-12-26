@@ -1,4 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
+import { assertSelfJoinAllowed } from '../channel-members/policy.js'
 import {
   isIncludeArchivedRequested,
   isDiscoverPublicRequested,
@@ -51,12 +52,13 @@ export class ChannelsDomainService {
     return withArchiveMetadata(patchData, userId, this.now().toISOString())
   }
 
-  async joinChannel(channelId, userId) {
+  async joinChannel(channelId, userId, accountType) {
     const channel = await this.repository.findChannelById(channelId)
     assertChannelExists(channel)
 
     const existing = await this.repository.findMembership(channelId, userId)
     if (existing) return existing
+    assertSelfJoinAllowed(channel, accountType)
 
     const member = {
       id: createId(),

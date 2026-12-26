@@ -20,7 +20,7 @@ export class ChannelMembersDomainService {
     assertChannelIdForFind({ user, query })
   }
 
-  async resolveCreateAccess({ currentUserId, createData, currentQuery }) {
+  async resolveCreateAccess({ currentUserId, accountType, createData, currentQuery }) {
     const channelId = createData?.channel_id
     const targetUserId = createData?.user_id
     const channel = await this.repository.findChannelById(channelId)
@@ -38,7 +38,7 @@ export class ChannelMembersDomainService {
     }
 
     if (isSelfJoin) {
-      assertSelfJoinAllowed(channel)
+      assertSelfJoinAllowed(channel, accountType)
       return {
         query: withCreateChannelQuery(currentQuery, channelId),
         requiresManagePermission: false,

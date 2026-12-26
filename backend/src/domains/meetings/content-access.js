@@ -375,7 +375,9 @@ export async function resolveChannelReadAccess(db, { channelId, user }) {
 
 export async function assertCanReadChannel(db, args) {
   const access = await resolveChannelReadAccess(db, args)
-  if (access.allowed) return access
+  if (access.allowed && (!args.requireMembership || access.membership || args.user?.is_admin === true)) {
+    return access
+  }
 
   throw forbidden(
     'api.channels.membership_required',

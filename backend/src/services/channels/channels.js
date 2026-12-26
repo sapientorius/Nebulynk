@@ -81,7 +81,7 @@ export class ChannelsService extends KnexService {
   }
 
   async join(channelId, params) {
-    return this.domainService.joinChannel(channelId, params.user.id)
+    return this.domainService.joinChannel(channelId, params.user.id, params.user.account_type)
   }
 
   async leave(channelId, params) {

@@ -1,4 +1,5 @@
 import { logger } from './logger.js'
+import { hideForwardSource } from './domains/messages/forward-privacy.js'
 import { evaluateMeetingContentAccess } from './domains/meetings/content-access.js'
 
 export async function publishMeetingArtifactUpdate(app, data) {
@@ -78,9 +79,16 @@ export const channels = (app) => {
   })
 
   // Messages -> publish to the specific channel room
-  app.service('messages').publish('created', (data) => app.channel(`channel/${data.channel_id}`))
-  app.service('messages').publish('patched', (data) => app.channel(`channel/${data.channel_id}`))
-  app.service('messages').publish('removed', (data) => app.channel(`channel/${data.channel_id}`))
+  const publishMessage = (data) => {
+    const room = app.channel(`channel/${data.channel_id}`)
+    // The sender's source access cannot be assumed for the entire room.
+    return data.forward_source_message_id || data.forward_source_channel_id || data.forward_source_snapshot
+      ? room.send(hideForwardSource({ ...data }))
+      : room
+  }
+  app.service('messages').publish('created', publishMessage)
+  app.service('messages').publish('patched', publishMessage)
+  app.service('messages').publish('removed', publishMessage)
 
   // Channels -> DM/group/meeting/private stay scoped to channel participants.
   // Public channel metadata can be broadcast to authenticated users for discovery.

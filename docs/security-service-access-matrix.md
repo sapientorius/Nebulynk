@@ -18,6 +18,17 @@ scope, and the permissions granted by the operator. Personal data,
 notifications, files, messages, meetings, and AI artifacts are accessible only
 within their authorized scope.
 
+### Channel membership and forwarded messages
+
+Self-join through either channel service is limited to active public channels
+with the default purpose. Guest accounts cannot self-join. Creating pins and
+reactions requires channel read access and membership in addition to the
+action permission. The existing administrator exemption applies.
+
+Shared message events carry only the forwarded excerpt from the time of
+sharing. Fetching messages individually or as a timeline can also return
+source details for readers with access to the original channel.
+
 ### Message attachments
 
 Attaching an upload to a new message requires that the upload belongs to the
