@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "version": "0.8.6",
+  "revision": 1,
+  "channel": "stable",
+  "published_at": "2026-12-26T00:00:00.000Z",
+  "title": {
+    "en": "Nebulynk 0.8.6"
+  },
+  "summary": {
+    "en": "This security release hardens invitations, primary administrator account protection, channel access, sign-in, and user directory queries. Thank you to Adam Palmer of CWA Security (adam-palmer1 on GitHub) for privately reporting these vulnerabilities."
+  },
+  "changes": [
+    {
+      "category": "security",
+      "title": {
+        "en": "Invitation and administrator account protections"
+      },
+      "description": {
+        "en": "Inviting users to privileged roles requires user management permission when the invitation is issued and accepted. Only the primary administrator can change their own sign-in email or password through the user profile API."
+      }
+    },
+    {
+      "category": "security",
+      "title": {
+        "en": "Channel access and forwarding privacy"
+      },
+      "description": {
+        "en": "Limits who can join channels and checks read access and membership when creating pins and reactions. Forwarded messages respect access to the source channel, and public meeting invite responses omit internal identifiers."
+      }
+    },
+    {
+      "category": "security",
+      "title": {
+        "en": "Two-factor enforcement for password sign-in"
+      },
+      "description": {
+        "en": "Password sign-in goes through /auth/login and requires a second factor when enabled. The Feathers authentication service accepts JWT re-authentication from external REST and Socket.IO clients."
+      }
+    },
+    {
+      "category": "security",
+      "title": {
+        "en": "User directory query validation"
+      },
+      "description": {
+        "en": "The users API restricts external filters, sorting, and field selection to approved columns."
+      }
+    }
+  ],
+  "security": [
+    {
+      "severity": "high",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Fixes privilege escalation through platform invitations."
+      }
+    },
+    {
+      "severity": "high",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Prevents unauthorized changes to the primary administrator's sign-in credentials."
+      }
+    },
+    {
+      "severity": "high",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Fixes authorization gaps affecting channel access, channel actions, and forwarded message metadata."
+      }
+    },
+    {
+      "severity": "high",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Closes a two-factor authentication bypass in the Feathers authentication service."
+      }
+    },
+    {
+      "severity": "medium",
+      "affected_versions": "0.8.5",
+      "summary": {
+        "en": "Prevents disclosure of password hashes and other internal account fields through external users queries."
+      }
+    }
+  ],
+  "upgrade": {
+    "backup_required": true,
+    "downtime_expected": true,
+    "breaking": true,
+    "manual_steps": {
+      "en": [
+        "Before updating, create and verify external backups of PostgreSQL, both Garage volumes, and deployment configuration and secrets. Keep the existing Compose project or platform resource and persistent-volume mappings. If you are updating from an older version, follow the intervening release instructions.",
+        "If you maintain a custom client that uses the Feathers authentication service for password sign-in, switch it to /auth/login before updating.",
+        "Set NEBULYNK_VERSION=0.8.6, pull the backend, frontend and transcription-worker images, and recreate all three services together. Stop the old backend completely before starting its replacement and allow at least 75 seconds for shutdown.",
+        "Wait for GET /health/ready and the worker health check to pass, then verify password sign-in with two-factor authentication enabled and check channel and meeting access."
+      ]
+    },
+    "docs_url": "https://github.com/sapientorius/Nebulynk/blob/v0.8.6/docs/SELF_HOSTING.md"
+  }
+}
