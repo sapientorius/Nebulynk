@@ -1,4 +1,5 @@
 import { createId } from '@paralleldrive/cuid2'
+import { passwordLoginRequest } from '../authentication.js'
 import { buildErrorBody, attachErrorMetadata } from '../lib/errors.js'
 import { logger } from '../logger.js'
 import { assertUserAccountActive } from '../lib/account-state.js'
@@ -153,6 +154,7 @@ export function configureAuthLoginRoutes(app) {
             remember,
             session_mode: 'browser'
           }, {
+            [passwordLoginRequest]: true,
             provider: 'rest',
             headers: ctx.headers,
             ip: ctx.ip

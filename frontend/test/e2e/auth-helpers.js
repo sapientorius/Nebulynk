@@ -23,9 +23,8 @@ export async function openLoginForm(page) {
 }
 
 export async function loginViaApi(request, { email, password, remember = false }) {
-  const response = await request.post(resolveBackendUrl('/authentication'), {
+  const response = await request.post(resolveBackendUrl('/auth/login'), {
     data: {
-      strategy: 'local',
       email,
       password,
       remember
@@ -37,7 +36,11 @@ export async function loginViaApi(request, { email, password, remember = false }
     throw new Error(`Authentication API failed (${response.status()}): ${responseText}`)
   }
 
-  return response.json()
+  const result = await response.json()
+  if (!result.accessToken) {
+    throw new Error('Authentication API did not return an access token')
+  }
+  return result
 }
 
 export function readCookieValue(cookieString, cookieName) {

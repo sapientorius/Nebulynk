@@ -78,11 +78,10 @@ async function loadManifest(filePath) {
 async function authenticateManifestPersonas(baseUrl, manifest) {
   if (!Array.isArray(manifest?.personas) || manifest.personas.length === 0) return []
   return Promise.all(manifest.personas.map(async (persona) => {
-    const response = await fetch(`${baseUrl}/authentication`, {
+    const response = await fetch(`${baseUrl}/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        strategy: 'local',
         email: persona.email,
         password: persona.password
       })

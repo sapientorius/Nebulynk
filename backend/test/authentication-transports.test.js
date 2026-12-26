@@ -48,7 +48,12 @@ test('external authentication accepts JWT only and password login requires the s
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify(data)
   })
-  const authenticate = (data) => socket.timeout(5000).emitWithAck('create', 'authentication', data, {})
+  const authenticate = (data) => new Promise((resolve, reject) => {
+    socket.timeout(5000).emit('create', 'authentication', data, {}, (timeoutError, error, result) => {
+      if (timeoutError || error) return reject(timeoutError || error)
+      resolve(result)
+    })
+  })
 
   const challenge = await (await post('/auth/login', credentials)).json()
   assert.equal(challenge.requiresTwoFactor, true)
@@ -57,13 +62,15 @@ test('external authentication accepts JWT only and password login requires the s
   const blocked = await post('/authentication', local)
   assert.equal(blocked.status, 401)
   assert.equal((await blocked.json()).accessToken, undefined)
-  assert.equal((await authenticate(local)).code, 401)
+  await assert.rejects(authenticate(local), { code: 401 })
 
   const { accessToken } = await (await post('/auth/login/verify-2fa', {
     challengeId: challenge.challengeId, method: 'totp', code: generateTotpCode(secret)
   })).json()
   assert.ok(accessToken)
   const jwt = { strategy: 'jwt', accessToken }
-  assert.equal((await (await post('/authentication', jwt)).json()).user.id, user.id)
-  assert.equal(await authenticate(jwt), null)
+  const restJwt = await post('/authentication', jwt)
+  assert.equal(restJwt.status, 201)
+  assert.equal((await restJwt.json()).user.id, user.id)
+  assert.equal((await authenticate(jwt)).user.id, user.id)
 })

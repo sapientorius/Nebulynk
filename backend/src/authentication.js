@@ -8,6 +8,16 @@ import {
 import { assertUserAccountActive } from './lib/account-state.js'
 import { assertAccessTokenVersion, buildAuthTokenPayload } from './lib/auth-token-version.js'
 
+export const passwordLoginRequest = Symbol('passwordLoginRequest')
+
+function requireJwtForExternalAuthentication(context) {
+  const { data, params } = context
+  if (params.provider && !params[passwordLoginRequest] && data?.strategy !== 'jwt') {
+    throw new NotAuthenticated('Use /auth/login for password authentication')
+  }
+  return context
+}
+
 export async function assertCurrentAccessTokenVersion(app, payload, user) {
   const userId = typeof payload?.sub === 'string' && payload.sub
     ? payload.sub
@@ -118,7 +128,7 @@ export const authentication = (app) => {
 
   app.service('authentication').hooks({
     before: {
-      create: [createAuthenticationRateLimitHook()]
+      create: [requireJwtForExternalAuthentication, createAuthenticationRateLimitHook()]
     },
     after: {
       create: [
