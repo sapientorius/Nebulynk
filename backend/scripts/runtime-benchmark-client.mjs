@@ -65,7 +65,11 @@ try {
     for (let start = 0; start < size; start += 10) {
       const began = performance.now()
       await Promise.all(clients.slice(start, start + 10).map(async (user) => {
-        const auth = await measure('login', () => request('/authentication', { body: { strategy: 'local', email: user.email, password: manifest.password } }))
+        const auth = await measure('login', async () => {
+          const result = await request('/auth/login', { body: { email: user.email, password: manifest.password } })
+          if (!result.accessToken) throw new Error('Login did not return an access token')
+          return result
+        })
         if (!auth) return
         user.token = auth.accessToken
         const session = await measure('session', () => request('/auth/session/bootstrap', { token: user.token, body: { transport: 'body' } }))

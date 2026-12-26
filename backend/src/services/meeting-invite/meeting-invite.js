@@ -29,7 +29,6 @@ function serializeMeetingInvite(meeting, link) {
     scheduled_start_at: meeting.scheduled_start_at || null,
     scheduled_end_at: meeting.scheduled_end_at || null,
     join_not_before: meeting.join_not_before || null,
-    source_channel_id: meeting.source_channel_id || null,
     source_channel_name: meeting.source_channel_name || null,
     invite_expires_at: link.expires_at || null,
     can_join_now: joinNotBefore === null || joinNotBefore <= now

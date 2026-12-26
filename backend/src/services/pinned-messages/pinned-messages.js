@@ -2,6 +2,7 @@ import { KnexService } from '@feathersjs/knex'
 import { authenticate } from '@feathersjs/authentication'
 import { createId } from '@paralleldrive/cuid2'
 import { checkPermission } from '../../hooks/check-permission.js'
+import { isChannelReadable } from '../../hooks/is-channel-readable.js'
 import { validate } from '../../schemas/validators.js'
 import { badRequest, conflict, notFound } from '../../lib/errors.js'
 import { assertCanReadChannel } from '../../domains/meetings/content-access.js'
@@ -74,6 +75,7 @@ export const pinnedMessages = (app) => {
       ],
       create: [
         validate(createSchema),
+        isChannelReadable({ requireMembership: true }),
         checkPermission('pin_messages'),
         async (context) => {
           context.data.id = createId()

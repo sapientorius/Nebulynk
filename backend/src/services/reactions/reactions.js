@@ -3,6 +3,7 @@ import { authenticate } from '@feathersjs/authentication'
 import { createId } from '@paralleldrive/cuid2'
 import { setUserId } from '../../hooks/set-user-id.js'
 import { checkPermission } from '../../hooks/check-permission.js'
+import { isChannelReadable } from '../../hooks/is-channel-readable.js'
 import { validate } from '../../schemas/validators.js'
 import { createSchema } from './reactions.schema.js'
 import { notFound } from '../../lib/errors.js'
@@ -96,6 +97,7 @@ export const reactions = (app) => {
           context.params.query = { ...context.params.query, channel_id: message.channel_id }
           return context
         },
+        isChannelReadable({ requireMembership: true }),
         checkPermission('send_messages'),
         async (context) => {
           context.data.id = createId()

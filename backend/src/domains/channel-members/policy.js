@@ -18,12 +18,12 @@ export function assertChannelExists(channel) {
   }
 }
 
-export function assertSelfJoinAllowed(channel) {
+export function assertSelfJoinAllowed(channel, accountType) {
   const isPublic = channel.type === 'public'
   const isActive = !channel.is_archived
   const isDefaultPurpose = !channel.purpose || channel.purpose === 'default'
 
-  if (isPublic && isActive && isDefaultPurpose) {
+  if (accountType !== 'guest' && isPublic && isActive && isDefaultPurpose) {
     return
   }
 

@@ -120,6 +120,14 @@ test('channel-members policy: patching other user requires manage permission', a
   assert.equal(result.requiresManagePermission, true)
 })
 
+test('channel-members rejects public self join for meeting guests', async () => {
+  await assert.rejects(createDomainService().resolveCreateAccess({
+    currentUserId: 'user-1',
+    accountType: 'guest',
+    createData: { channel_id: 'channel-1', user_id: 'user-1' }
+  }), { code: 403 })
+})
+
 test('channel-members policy: self join to active public channel is allowed without manage permission', async () => {
   const service = createDomainService()
 

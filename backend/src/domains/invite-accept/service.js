@@ -10,7 +10,8 @@ import {
 import { DEFAULT_LOCALE, normalizeLocale } from '../../lib/locales.js'
 
 export class InviteAcceptDomainService {
-  constructor({ repository, usersService, now = () => new Date() }) {
+  constructor({ repository, usersService, canManageUsers, now = () => new Date() }) {
+    this.canManageUsers = canManageUsers
     this.repository = repository
     this.usersService = usersService
     this.now = now
@@ -41,6 +42,13 @@ export class InviteAcceptDomainService {
       throw badRequest('api.invite_accept.invite_expired', {}, 'Einladung ist abgelaufen')
     }
 
+    // Also cover outstanding invitations issued before role checks.
+    if (invite.role_to_assign && invite.role_to_assign !== 'platform:member') {
+      if (!invite.invited_by || !await this.canManageUsers(invite.invited_by)) {
+        throw inviteAcceptanceFailedError()
+      }
+    }
+
     const existingUser = await this.repository.findUserByEmail(invite.email)
     assertEmailAvailable(existingUser)
     const defaultLocale = normalizeLocale(await this.repository.getDefaultLocale(), DEFAULT_LOCALE)
@@ -58,9 +66,8 @@ export class InviteAcceptDomainService {
       await this.repository.transaction(async (trxRepository) => {
         if (invite.role_to_assign) {
           const role = await trxRepository.findRoleByName(invite.role_to_assign)
-          if (role) {
-            await trxRepository.addUserRole(newUser.id, role.id)
-          }
+          if (!role) throw new Error('Invite role unavailable')
+          await trxRepository.addUserRole(newUser.id, role.id)
         }
 
         await trxRepository.ensureDefaultChannelMembership(newUser.id)

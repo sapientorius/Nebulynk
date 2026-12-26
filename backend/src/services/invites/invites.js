@@ -3,10 +3,21 @@ import { authenticate } from '@feathersjs/authentication'
 import { createId } from '@paralleldrive/cuid2'
 import { checkPermission } from '../../hooks/check-permission.js'
 import { getEmailDeliveryStatus, sendInviteEmail } from '../../email.js'
-import { badRequest } from '../../lib/errors.js'
+import { badRequest, forbidden } from '../../lib/errors.js'
+import { hasUserPlatformPermission } from '../../lib/user-permissions.js'
 import { resolveFrontendUrl } from '../../lib/security-config.js'
 import { validate } from '../../schemas/validators.js'
 import { createSchema, patchSchema } from './invites.schema.js'
+
+async function protectInviteTokens(context) {
+  if (!context.params.provider) return context
+  const rows = context.method === 'find' ? context.result : [context.result]
+  const restricted = rows.filter(row => row?.token && row.role_to_assign !== 'platform:member')
+  if (restricted.length && !await hasUserPlatformPermission(context.app, context.params.user.id, 'manage_users')) {
+    for (const row of restricted) delete row.token
+  }
+  return context
+}
 
 export class InvitesService extends KnexService {
   async find(params) {
@@ -78,6 +89,7 @@ export const invites = (app) => {
     },
     before: {
       find: [checkPermission('create_invites')],
+      get: [checkPermission('create_invites')],
       create: [
         validate(createSchema),
         checkPermission('create_invites'),
@@ -85,6 +97,14 @@ export const invites = (app) => {
           const { email, role_to_assign, message, expires_in } = context.data
           const emailTrimmed = email.trim().toLowerCase()
           const db = context.app.get('postgresqlClient')
+
+          if (role_to_assign && role_to_assign !== 'platform:member') {
+            if (!await hasUserPlatformPermission(context.app, context.params.user.id, 'manage_users')) {
+              throw forbidden('api.permissions.missing_required_permission', { required: ['manage_users'] }, 'Missing manage_users permission')
+            }
+            const role = await db('roles').where({ name: role_to_assign, scope: 'platform' }).first()
+            if (!role) throw badRequest('api.invites.invalid_role', {}, 'Invalid platform role')
+          }
 
           const existingUser = await db('users').where('email', emailTrimmed).first()
           if (existingUser) {
@@ -142,6 +162,9 @@ export const invites = (app) => {
       remove: [checkPermission('manage_users')]
     },
     after: {
+      find: [protectInviteTokens],
+      get: [protectInviteTokens],
+      patch: [protectInviteTokens],
       create: [
         appendInviteEmailStatus
       ]

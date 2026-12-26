@@ -408,7 +408,8 @@ test('meeting invite service hooks: find is rate-limited for repeated public tok
   }
 
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    await service.find(params)
+    const invite = await service.find(params)
+    assert.equal('source_channel_id' in invite, false)
   }
 
   await assert.rejects(

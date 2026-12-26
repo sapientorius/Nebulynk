@@ -9,6 +9,7 @@ import { roles } from '../src/services/roles/roles.js'
 import { permissions } from '../src/services/permissions/permissions.js'
 import { rolePermissions } from '../src/services/role-permissions/role-permissions.js'
 import { userRoles } from '../src/services/user-roles/user-roles.js'
+import { invites } from '../src/services/invites/invites.js'
 
 function createAuthenticatedApp(db) {
   const app = feathers()
@@ -425,6 +426,31 @@ function externalParams(permissions = []) {
     resolvedPermissions: new Set(permissions)
   }
 }
+
+test('invite creators without manage_users can only issue and read member tokens', async () => {
+  const app = createAuthenticatedApp(() => ({
+    where() { return this },
+    async first() { return null }
+  }))
+  invites(app)
+  const service = app.service('invites')
+  const params = () => externalParams(['create_invites'])
+  for (const role of ['platform:admin', 'platform:moderator', 'channel:owner']) {
+    await assert.rejects(service.create({ email: 'new@example.com', role_to_assign: role }, params()), Forbidden)
+  }
+  const admin = { token: 'restricted', role_to_assign: 'platform:admin' }
+  service.hooks({ before: {
+    find(context) {
+      context.result = [{ ...admin }, { token: 'member', role_to_assign: 'platform:member' }]
+    },
+    get(context) { context.result = { ...admin } }
+  } })
+  const rows = await service.find(params())
+  assert.equal(rows[0].token, undefined)
+  assert.equal(rows[1].token, 'member')
+  assert.equal((await service.get('id', params())).token, undefined)
+  await assert.rejects(service.get('id', externalParams()), Forbidden)
+})
 
 test('messages.patch hook-chain: own messages can be edited without manage_messages', async () => {
   const { service, patchCalls } = createMessagesHarness()

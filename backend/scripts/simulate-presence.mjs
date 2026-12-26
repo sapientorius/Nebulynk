@@ -47,10 +47,10 @@ const ALL_SIMULATED_USERS = [...ONLINE_USERS, ...AWAY_USERS]
 // ---------------------------------------------------------------------------
 
 async function authenticate(email, password) {
-  const response = await fetch(`${BACKEND_URL}/authentication`, {
+  const response = await fetch(`${BACKEND_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ strategy: 'local', email, password })
+    body: JSON.stringify({ email, password })
   })
 
   if (!response.ok) {
@@ -59,6 +59,7 @@ async function authenticate(email, password) {
   }
 
   const data = await response.json()
+  if (!data.accessToken) throw new Error(`Login did not return an access token for ${email}`)
   return data.accessToken
 }
 

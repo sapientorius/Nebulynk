@@ -3,6 +3,7 @@ import { authenticate } from '@feathersjs/authentication'
 import { setUserId } from '../../hooks/set-user-id.js'
 import { isChannelMember } from '../../hooks/is-channel-member.js'
 import { isChannelReadable } from '../../hooks/is-channel-readable.js'
+import { hideForwardSource } from '../../domains/messages/forward-privacy.js'
 import { checkPermission } from '../../hooks/check-permission.js'
 import { parseMentions } from '../../hooks/parse-mentions.js'
 import { createNotifications } from '../../hooks/create-notifications.js'
@@ -545,22 +546,20 @@ export class MessagesService extends KnexService {
         && readableSourceChannelIds.has(message.forward_source_channel_id)
       )
 
-      if (!message.forward_source_message_id) {
-        message.forward_preview = null
+      if (!canAccessSource) {
+        hideForwardSource(message)
         continue
       }
 
       const liveSource = forwardById[message.forward_source_message_id]
       message.forward_preview = {
-        can_access_source: canAccessSource,
-        source_message_id: canAccessSource ? message.forward_source_message_id : null,
-        source_channel_id: canAccessSource ? message.forward_source_channel_id : null,
-        source_channel_name: canAccessSource ? (liveSource?.channel_name || snapshot.source_channel_name || null) : null,
-        source_author_display_name: canAccessSource ? (liveSource?.user_display_name || snapshot.source_author_display_name || null) : null,
+        can_access_source: true,
+        source_message_id: message.forward_source_message_id,
+        source_channel_id: message.forward_source_channel_id,
+        source_channel_name: liveSource?.channel_name || snapshot.source_channel_name || null,
+        source_author_display_name: liveSource?.user_display_name || snapshot.source_author_display_name || null,
         source_message_snippet: ((liveSource?.content || snapshot.source_message_snippet || '').slice(0, 160) || null),
-        source_url: canAccessSource
-          ? `/channels/${encodeURIComponent(message.forward_source_channel_id)}?message=${encodeURIComponent(message.forward_source_message_id)}`
-          : null
+        source_url: `/channels/${encodeURIComponent(message.forward_source_channel_id)}?message=${encodeURIComponent(message.forward_source_message_id)}`
       }
     }
   }

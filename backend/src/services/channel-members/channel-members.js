@@ -64,6 +64,7 @@ export const channelMembers = (app) => {
         async (context) => {
           const access = await domainService.resolveCreateAccess({
             currentUserId: context.params.user?.id,
+            accountType: context.params.user?.account_type,
             createData: context.data || {},
             currentQuery: context.params.query
           })

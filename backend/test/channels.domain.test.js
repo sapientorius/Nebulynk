@@ -24,7 +24,7 @@ function createDomainService({
     },
     async findChannelById(channelId) {
       if (channelId === 'missing') return null
-      return { id: channelId }
+      return { id: channelId, type: 'public' }
     },
     async findMembership(channelId, userId) {
       if (channelId === 'existing') {
@@ -132,6 +132,20 @@ test('channels behavior: join creates membership for first-time members', async 
   assert.equal(result.channel_id, 'channel-1')
   assert.equal(result.user_id, 'user-1')
   assert.equal(calls.addMembership.length, 1)
+})
+
+test('channels.join only creates active public memberships for non-guests', async () => {
+  for (const { accountType = 'regular', ...channel } of [
+    { type: 'private' }, { type: 'dm' }, { type: 'group' },
+    { type: 'public', is_archived: true }, { type: 'public', purpose: 'meeting' },
+    { type: 'public', accountType: 'guest' }
+  ]) {
+    const { service, calls } = createDomainService({
+      repositoryOverrides: { findChannelById: async () => channel }
+    })
+    await assert.rejects(service.joinChannel('channel-1', 'user-1', accountType), { code: 403 })
+    assert.equal(calls.addMembership.length, 0)
+  }
 })
 
 test('channels policy: leave rejects users without membership', async () => {

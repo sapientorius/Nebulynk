@@ -442,6 +442,13 @@ test('users account management rejects self and primary-admin changes', async ()
     resolvedPermissions: new Set(['manage_users'])
   }
 
+  for (const data of [{ password: 'Example-Password!2026' }, { email: 'changed@example.com' }]) {
+    await assert.rejects(
+      app.service('users').patch('primary-1', data, params),
+      { code: 403, error_code: 'api.primary_admin.current_primary_admin_required' }
+    )
+  }
+
   for (const [userId, expectedCode] of [
     ['manager-1', 'api.users.cannot_manage_own_account'],
     ['primary-1', 'api.primary_admin.cannot_manage_primary_admin']

@@ -36,7 +36,7 @@
 
         <RoleManager v-if="activeTab === 'roles'" />
         <UserRoleManager v-if="activeTab === 'users'" />
-        <InviteManager v-if="activeTab === 'invites'" />
+        <InviteManager v-if="activeTab === 'invites'" :can-manage-users="canManageUsers" />
         <PlatformSettings v-if="activeTab === 'settings'" />
         <RegistrationSettings v-if="activeTab === 'registration'" />
         <SecuritySettings v-if="activeTab === 'security'" />
