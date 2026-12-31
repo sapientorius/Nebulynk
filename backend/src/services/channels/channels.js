@@ -109,6 +109,18 @@ export const channels = (app) => {
 
   const service = app.service('channels')
 
+  // createQuery() hides every channel that is not listed here, also for patch and remove.
+  const allowMemberChannels = async (context) => {
+    const access = await domainService.resolveFindAccess({
+      provider: context.params.provider,
+      user: context.params.user
+    })
+
+    context.params._accessibleChannelIds = access.accessibleChannelIds
+    context.params._includeArchived = true
+    return context
+  }
+
   service.hooks({
     around: {
       all: [authenticate('jwt')],
@@ -191,10 +203,7 @@ export const channels = (app) => {
         }
       ],
       patch: [
-        async (context) => {
-          context.params._includeArchived = true
-          return context
-        },
+        allowMemberChannels,
         validate(patchSchema),
         checkPermission('manage_channels'),
         async (context) => {
@@ -203,10 +212,7 @@ export const channels = (app) => {
         }
       ],
       remove: [
-        async (context) => {
-          context.params._includeArchived = true
-          return context
-        },
+        allowMemberChannels,
         checkPermission('manage_channels')
       ]
     },

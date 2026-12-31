@@ -294,7 +294,8 @@ function createChannelsHarness(dbOptions) {
       id,
       patchData,
       query: params.query,
-      includeArchived: params._includeArchived
+      includeArchived: params._includeArchived,
+      accessibleChannelIds: params._accessibleChannelIds
     })
     return { id, ...patchData }
   }
@@ -303,7 +304,8 @@ function createChannelsHarness(dbOptions) {
     removeCalls.push({
       id,
       query: params.query,
-      includeArchived: params._includeArchived
+      includeArchived: params._includeArchived,
+      accessibleChannelIds: params._accessibleChannelIds
     })
     return { id }
   }
@@ -691,6 +693,24 @@ test('channels.patch hook-chain: patching channels requires manage_channels', as
   )
 
   assert.equal(patchCalls.length, 0)
+})
+
+test('channels hook-chain: patch and remove can find member channels', async () => {
+  const { service, patchCalls, removeCalls } = createChannelsHarness({
+    membershipsByUser: { 'user-1': ['private-1'] }
+  })
+  const params = () => ({
+    provider: 'rest',
+    authenticated: true,
+    user: { id: 'user-1', is_admin: false },
+    resolvedPermissions: new Set(['manage_channels'])
+  })
+
+  await service.patch('private-1', { topic: 'new' }, params())
+  await service.remove('private-1', params())
+
+  assert.deepEqual(patchCalls[0].accessibleChannelIds, ['private-1'])
+  assert.deepEqual(removeCalls[0].accessibleChannelIds, ['private-1'])
 })
 
 test('channels.remove hook-chain: removing channels requires manage_channels', async () => {
